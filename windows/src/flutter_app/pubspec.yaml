@@ -1,0 +1,23 @@
+name: victoria_windows
+description: "VICTORIA — Windows Flutter shell (shared UI: shared/flutter_ui)."
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  victoria_ui:
+    path: ../../../shared/flutter_ui
+  victoria_network:
+    path: plugins/victoria_network
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

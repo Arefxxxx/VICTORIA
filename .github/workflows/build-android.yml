@@ -1,0 +1,135 @@
+name: Build Android
+
+# Real Android pipeline (ubuntu-latest):
+# JDK 17 + Android SDK + Flutter/Gradle -> signed .apk + .aab.
+# Signing secrets (never committed): ANDROID_KEYSTORE_BASE64,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
+# The keystore is decoded to a temp file, key.properties is generated,
+# apksigner verifies the result, and all secret material is removed.
+# Tag builds without the keystore secret fail fast.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+    paths:
+      - "android/**"
+      - "shared/**"
+      - "docs/**"
+      - "VERSION"
+      - ".github/workflows/build-android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - "shared/**"
+      - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, sign & verify (Android)
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_found: ${{ steps.verify.outputs.artifact_found }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate repository structure
+        run: ./android/scripts/validate-structure.sh
+
+      - name: Repository audit (fail fast)
+        run: python3 scripts/audit_check.py
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Flutter 3.24.5-required SDK packages (NDK 23.1 / API 34)
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;23.1.7779620"
+          sdkmanager --list_installed | grep -E 'ndk|platforms|build-tools'
+
+      - name: Setup Flutter (pinned 3.24.5)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          cache: true
+
+      - name: Materialise signing credentials (temp only, cleaned up)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ] && [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Tag build requires ANDROID_KEYSTORE_BASE64 secret."; exit 1
+          fi
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            KS="$RUNNER_TEMP/victoria-upload.jks"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
+            {
+              echo "storeFile=$KS"
+              echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+              echo "keyAlias=$ANDROID_KEY_ALIAS"
+              echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            } > android/android/key.properties
+            echo "Keystore + key.properties materialised (temp location only)."
+          else
+            echo "::warning::No keystore secret: artifacts will be UNSIGNED."
+          fi
+
+      - name: Build release APK & AAB
+        # apksigner is auto-discovered by the build script (latest build-tools).
+        run: ./android/scripts/build-release.sh
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          rm -f android/android/key.properties "$RUNNER_TEMP/victoria-upload.jks"
+
+      - name: Verify artifacts
+        id: verify
+        run: |
+          version="$(cat VERSION)"
+          test -s "releases/android/VICTORIA-Android-v${version}.apk" || { echo "Missing .apk"; exit 1; }
+          test -s "releases/android/VICTORIA-Android-v${version}.aab" || { echo "Missing .aab"; exit 1; }
+          (cd releases/android && sha256sum VICTORIA-Android-v${version}.apk VICTORIA-Android-v${version}.aab) | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "artifact_found=true" >> "$GITHUB_OUTPUT"
+          ls -lh releases/android/
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VICTORIA-Android-${{ github.ref_name }}
+          path: releases/android/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish Android release assets
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.artifact_found == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VICTORIA-Android-${{ github.ref_name }}
+          path: android-artifacts
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: android-artifacts/*
+          fail_on_no_files: true

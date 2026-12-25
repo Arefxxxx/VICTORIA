@@ -1,0 +1,21 @@
+name: victoria_macos
+description: "VICTORIA — macOS Flutter shell (shared UI: shared/flutter_ui)."
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  victoria_ui:
+    path: ../../../shared/flutter_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

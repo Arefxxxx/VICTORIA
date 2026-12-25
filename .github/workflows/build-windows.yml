@@ -1,0 +1,122 @@
+name: Build Windows
+
+# Real Windows pipeline (windows-latest):
+# Flutter + .NET 8 + WiX v4 + Inno Setup -> signed .msi + Setup.exe.
+# Signing (optional but required for a "SIGNED" claim): secret
+# WINDOWS_CODESIGN_CERT_THUMBPRINT (thumbprint of a code-signing cert in the
+# runner's certificate store). Tag builds without it still upload artifacts
+# but the job summary reports them as UNSIGNED.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+    paths:
+      - "windows/**"
+      - "shared/**"
+      - "docs/**"
+      - "VERSION"
+      - ".github/workflows/build-windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "shared/**"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, package & sign (Windows)
+    runs-on: windows-latest
+    outputs:
+      artifact_found: ${{ steps.verify.outputs.artifact_found }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate repository structure
+        shell: pwsh
+        run: ./windows/scripts/validate-structure.ps1
+
+      - name: Repository audit (fail fast)
+        shell: pwsh
+        run: python scripts/audit_check.py
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          cache: true
+
+      - name: Setup .NET 8 (C# native layer)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install WiX v4 + Inno Setup
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 4.0.5
+          choco install innosetup -y --no-progress
+          refreshenv | Out-String | Write-Host
+          wix --version
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /? | Select-Object -First 1
+
+      - name: Build installer artifacts (.msi + Setup.exe)
+        shell: pwsh
+        env:
+          CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          if ($env:CERT_THUMBPRINT) {
+            ./windows/scripts/build-release.ps1 -CertThumbprint $env:CERT_THUMBPRINT
+          } else {
+            Write-Warning "No code-signing certificate secret: artifacts will be UNSIGNED"
+            ./windows/scripts/build-release.ps1
+          }
+
+      - name: Verify artifacts
+        id: verify
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          $exe = "releases/windows/VICTORIA-Windows-v$version-Setup.exe"
+          $msi = "releases/windows/VICTORIA-Windows-v$version.msi"
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+          if (-not (Test-Path $msi)) { throw "Missing $msi" }
+          $hex = [System.IO.File]::ReadAllBytes($msi)[0..1]
+          if (-not ($hex[0] -eq 0xD0 -and $hex[1] -eq 0xCF)) { throw "MSI magic bytes invalid" }
+          Get-ChildItem releases/windows/VICTORIA-* | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            "$h  $($_.Name)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+          "artifact_found=true" >> $env:GITHUB_OUTPUT
+          Get-ChildItem releases/windows | Format-Table Name, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VICTORIA-Windows-${{ github.ref_name }}
+          path: releases/windows/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish Windows release assets
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.artifact_found == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VICTORIA-Windows-${{ github.ref_name }}
+          path: windows-artifacts
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: windows-artifacts/*
+          fail_on_no_files: true

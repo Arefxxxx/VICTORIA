@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VICTORIA Windows MSI (WiX v4).
+     Build (on windows-latest, after the release Flutter build (explicit
+     main_windows.dart entrypoint) and staging to releases\windows\staging):
+       wix build windows\installer\Victoria.wxs -dVersion=1.0.0 ^
+           -o releases\windows\VICTORIA-Windows-v1.0.0.msi
+     Version is injected from the root VERSION file by build-release.ps1. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="VICTORIA" Manufacturer="VICTORIA" Version="$(var.Version)"
+           UpgradeCode="7C9E5A21-3F64-4B8D-9A17-5E2C0D84F613"
+           Scope="perMachine" Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of VICTORIA is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Feature Id="MainFeature" Title="VICTORIA" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="AppShortcuts" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="VICTORIA">
+          <ComponentGroup Id="AppFiles">
+            <Component Id="AppFilesComponent" Guid="B8E264D0-51F3-4A77-9C2B-6F0D135A92E4">
+              <Files Include="..\..\releases\windows\staging\**" />
+            </Component>
+          </ComponentGroup>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="VICTORIA">
+          <Component Id="AppShortcuts" Guid="C94F37E1-62A4-4B88-AD3C-70E246B03F5D">
+            <Shortcut Id="AppStartMenuShortcut" Name="VICTORIA"
+                      Target="[INSTALLFOLDER]victoria_windows.exe"
+                      WorkingDirectory="INSTALLFOLDER" />
+            <RemoveFolder Id="CleanupAppShortcuts" On="uninstall" />
+            <RegistryValue Root="HKCU"
+                           Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\VICTORIA"
+                           Name="NoModify" Type="integer" Value="1" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+  </Package>
+</Wix>

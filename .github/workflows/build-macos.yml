@@ -1,0 +1,127 @@
+name: Build macOS
+
+# Real macOS pipeline (macos-latest):
+# Flutter + Xcode/Swift -> Developer ID signed app (hardened runtime),
+# notarized with notarytool, stapled, packaged as .dmg + .pkg.
+# Required secrets for signed+notarized release builds:
+#   MACOS_DEVELOPER_ID_CERT_P12_BASE64 (+ MACOS_DEVELOPER_ID_CERT_PASSWORD)
+#   MACOS_DEVELOPER_ID_APPLICATION, MACOS_DEVELOPER_ID_INSTALLER
+#   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+# Tag builds fail fast when these are missing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+    paths:
+      - "macos/**"
+      - "shared/**"
+      - "docs/**"
+      - "VERSION"
+      - ".github/workflows/build-macos.yml"
+  pull_request:
+    paths:
+      - "macos/**"
+      - "shared/**"
+      - ".github/workflows/build-macos.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, sign & notarize (macOS)
+    runs-on: macos-latest
+    outputs:
+      artifact_found: ${{ steps.verify.outputs.artifact_found }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate repository structure
+        run: ./macos/scripts/validate-structure.sh
+
+      - name: Repository audit (fail fast)
+        run: python3 scripts/audit_check.py
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          cache: true
+
+      - name: Import Developer ID certificate (signed builds only)
+        env:
+          CERT_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERT_PASSWORD }}
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ] && [ -z "$CERT_P12_BASE64" ]; then
+            echo "::error::Tag build requires MACOS_DEVELOPER_ID_CERT_P12_BASE64 secret."; exit 1
+          fi
+          if [ -n "$CERT_P12_BASE64" ]; then
+            KC="$RUNNER_TEMP/victoria.keychain-db"
+            echo "$CERT_P12_BASE64" | base64 -d > "$RUNNER_TEMP/cert.p12"
+            security create-keychain -p victoria-ci "$KC"
+            security default-keychain -s "$KC"
+            security unlock-keychain -p victoria-ci "$KC"
+            security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k victoria-ci "$KC" >/dev/null
+            rm -f "$RUNNER_TEMP/cert.p12"
+            security find-identity -v -p codesigning | grep -i "Developer ID" || true
+          else
+            echo "::warning::No Developer ID certificate: build will be ad-hoc signed and NOT notarized."
+          fi
+
+      - name: Build signed & notarized artifacts (.dmg + .pkg)
+        env:
+          MACOS_DEVELOPER_ID_APPLICATION: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION }}
+          MACOS_DEVELOPER_ID_INSTALLER: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: ./macos/scripts/build-release.sh
+
+      - name: Verify artifacts
+        id: verify
+        run: |
+          version="$(cat VERSION)"
+          test -s "releases/macos/VICTORIA-macOS-v${version}.dmg" || { echo "Missing .dmg"; exit 1; }
+          test -s "releases/macos/VICTORIA-macOS-v${version}.pkg" || { echo "Missing .pkg"; exit 1; }
+          hdiutil verify "releases/macos/VICTORIA-macOS-v${version}.dmg"
+          (cd releases/macos && shasum -a 256 VICTORIA-macOS-v${version}.dmg VICTORIA-macOS-v${version}.pkg) | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "artifact_found=true" >> "$GITHUB_OUTPUT"
+          ls -lh releases/macos/
+
+      - name: Clean up keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/victoria.keychain-db" 2>/dev/null || true
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VICTORIA-macOS-${{ github.ref_name }}
+          path: releases/macos/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish macOS release assets
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.artifact_found == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VICTORIA-macOS-${{ github.ref_name }}
+          path: macos-artifacts
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: macos-artifacts/*
+          fail_on_no_files: true

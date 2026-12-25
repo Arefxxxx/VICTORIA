@@ -1,0 +1,13 @@
+[package]
+name = "victoria_rust_core"
+version = "1.0.0"
+edition = "2021"
+description = "VICTORIA monitoring core: pure aggregation math exposed over a C ABI for FFI consumers."
+license = "MIT"
+
+[lib]
+name = "victoria_rust_core"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[profile.release]
+opt-level = 3

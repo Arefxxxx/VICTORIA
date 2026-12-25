@@ -1,0 +1,19 @@
+name: victoria_network
+description: VICTORIA Windows native plugin — bridges Dart MethodChannel to the C#/.NET native library via COM.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      windows:
+        pluginClass: VictoriaNetworkPlugin
+        fileName: victoria_network_plugin.cpp

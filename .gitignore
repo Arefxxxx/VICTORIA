@@ -1,0 +1,84 @@
+# ===== Operating systems =====
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ===== Secrets & signing (NEVER commit) =====
+*.pfx
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+keystore.properties
+key.properties
+local.properties
+*.iml
+.idea/
+GoogleService-Info.plist
+google-services.json
+.env
+.env.*
+*.pem
+*.key
+
+# ===== Local toolchains / caches (never commit) =====
+# These may appear in local workspaces; CI installs its own toolchains.
+jdk*/
+.android/
+.cargo/
+.dotnet/
+.nuget/
+.java/
+win-native-compiled/
+
+# ===== Generated release binaries (publish via GitHub Releases, not git) =====
+releases/**/*
+!releases/*/
+!releases/**/.gitkeep
+!releases/**/README.md
+*.exe
+*.msi
+*.dmg
+*.pkg
+*.apk
+*.aab
+*.ipa
+
+# ===== Windows =====
+[Bb]in/
+[Oo]bj/
+*.user
+.vs/
+
+# ===== macOS / Xcode =====
+.build/
+DerivedData/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+
+# ===== Android / Flutter =====
+.gradle/
+**/build/
+.dart_tool/
+.packages
+.pub-cache/
+.flutter-plugins*
+
+# ===== Node / Tauri (if adopted) =====
+node_modules/
+dist/
+target/
+
+# ===== Editors =====
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# ===== Flutter / Rust generated =====
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+Pods/
+**/ephemeral/
+shared/rust_core/target/
