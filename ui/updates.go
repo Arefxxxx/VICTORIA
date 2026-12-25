@@ -48,7 +48,16 @@ func NewUpdatePanel(application fyne.App, manager *update.Manager) *UpdatePanel 
 	panel.download = widget.NewButton("Download & verify", func() {
 		go func() {
 			snapshot := manager.Snapshot()
-			_ = manager.Download(context.Background(), snapshot.LatestVersion)
+			if _, err := manager.Download(context.Background(), snapshot.LatestVersion); err != nil {
+				// The manager publishes operation errors through its callback. Also
+				// retain errors returned before an operation could start, such as a
+				// busy or closed manager, in the panel's existing status view.
+				snapshot = manager.Snapshot()
+				if snapshot.Error == "" {
+					snapshot.Error = err.Error()
+				}
+				panel.receive(snapshot)
+			}
 		}()
 	})
 	panel.install = widget.NewButton("Install update", func() {
