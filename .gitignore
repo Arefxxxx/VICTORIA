@@ -31,6 +31,11 @@ jdk*/
 .java/
 win-native-compiled/
 
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.pyo
+
 # ===== Generated release binaries (publish via GitHub Releases, not git) =====
 releases/**/*
 !releases/*/
