@@ -1,0 +1,41 @@
+name: Go + Fyne validation
+
+# Manual dispatch keeps module/toolchain downloads under explicit approval.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the session branch
+        uses: actions/checkout@v4
+
+      - name: Set up the approved Go toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.22.x
+          cache: false
+
+      - name: Resolve and lock Go modules
+        run: go mod tidy
+
+      - name: Test Go and Fyne sources
+        run: go test -tags ci ./...
+
+      - name: Build the Go + Fyne entry point
+        run: go build -tags ci -o "${{ runner.temp }}/victoria" ./cmd/victoria
+
+      - name: Preserve module metadata for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-fyne-module-metadata
+          path: |
+            go.mod
+            go.sum
+          if-no-files-found: warn
+          retention-days: 7
