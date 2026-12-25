@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "victoria-update-signature",
+  "title": "VICTORIA detached Ed25519 signature",
+  "type": "object",
+  "required": ["keyId", "algorithm", "value"],
+  "additionalProperties": false,
+  "properties": {
+    "keyId": { "type": "string", "minLength": 1 },
+    "algorithm": { "type": "string", "enum": ["ed25519", "ed25519-sha256"] },
+    "value": { "type": "string", "minLength": 1, "description": "Standard base64-encoded signature bytes" }
+  }
+}

@@ -12,6 +12,7 @@
 | Android | Kotlin test source | NOT RUN — JDK/Android SDK unavailable |
 | macOS/iOS | Swift test sources | NOT RUN — Swift/Xcode unavailable |
 | Rust | Rust unit tests in isolated crate | NOT RUN — Cargo unavailable |
+| Go update manager | Semantic version, signed manifest, tamper, compatibility, install, and rollback tests | NOT RUN — Go unavailable |
 | Repository audit | Python static integration audit | PASS — static checks only |
 
 ## Required Go + Fyne test matrix
@@ -23,7 +24,11 @@
 | Monitoring | first sample, rates, totals, empty/error states | NOT RUN |
 | Lifecycle | start/resume/stop/close/background, no surviving timer | NOT RUN |
 | Speed test | manual trigger, progress, timeout, cancellation, offline error | NOT RUN |
-| Privacy | no telemetry/analytics/autostart/automatic speed test | NOT RUN |
+| Update versions | semantic parsing, numeric ordering, strict manifest versions | NOT RUN |
+| Update security | signed manifest, SHA-256, Ed25519, tamper rejection, path/origin limits | NOT RUN |
+| Update lifecycle | check, download/verify, install, history, failure, rollback | NOT RUN |
+| Update UI | Fyne version/progress/release/history display and manual actions | NOT RUN |
+| Privacy | no telemetry/analytics/autostart/automatic speed test or automatic update check | NOT RUN |
 | UI initialization | Fyne app/window/screens, responsive navigation | NOT RUN |
 | Windows provider | real counters, x64 layout, unavailable states | NOT RUN |
 | macOS provider | real path state, honest counter restriction | NOT RUN |

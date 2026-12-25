@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "victoria-update-manifest-envelope",
+  "title": "VICTORIA central update manifest envelope",
+  "type": "object",
+  "required": ["payload", "signature"],
+  "additionalProperties": false,
+  "properties": {
+    "payload": { "$ref": "../metadata/release.schema.json" },
+    "signature": { "$ref": "../metadata/signature.schema.json" }
+  }
+}

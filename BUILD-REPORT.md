@@ -193,4 +193,90 @@ The read-only full-tree audit and source/feature/API mapping are complete. Deliv
 
 No application source was changed, deleted, downloaded, installed, built, committed, pushed, or launched during this audit. The target remains **not migrated and not validated**.
 
-**Validation-route decision:** the user selected manual execution of the existing `go-validation.yml` workflow in GitHub's Actions UI. The workflow has not been run by the agent and no run result exists yet. The current session branch has no remote branch; running on `main` validates the current base commit `4e3dde40529013d521d41d62e0efccf1e06a025d`, which is also the current `HEAD`. A later branch push requires separate permission. Platform SDKs require separate approval.
+**Validation-route decision:** the user selected manual execution of the existing `go-validation.yml` workflow in GitHub's Actions UI. No workflow run has started and no result exists. At the audit time the session branch had no remote branch; PR #2 subsequently published documentation commit `1deac3d`. The new update-system changes are local and uncommitted, so a run on `main` or the documentation commit does not validate them. A new commit/push and validation run require separate permission. Platform SDKs require separate approval.
+
+## 9. Central update system source phase
+
+The local, uncommitted update-system phase added:
+
+- `internal/update/` Go manager, HTTPS/local repository transports,
+  platform-confined paths, signature/checksum verification, re-verified staging,
+  history, signed/history rollback, compatibility, cancellation, and test source.
+- `ui/updates.go` and the Updates tab in `ui/app.go` for Fyne update status,
+  progress, cancellation, release history, release notes, and update history.
+- `version.go` to embed the existing `VERSION` value.
+- `update-repository/` schemas and documentation only, including explicit
+  Windows/macOS/Android/iOS release and patch directories; no release instances
+  or packages were created.
+- `UPDATE_REPORT.md` with architecture, security, platform limitations, and
+  validation status.
+
+No dependency was downloaded. Go/gofmt remain unavailable, so Go formatting,
+module validation, tests, builds, and platform installation tests are **NOT
+RUN**. Passing offline checks are limited to JSON parsing, delimiter/package
+structure checks, whitespace checks, and the existing legacy static audit; they
+are not Go/Fyne build evidence. No update package, installer, signature, or
+release artifact was created. The update changes have not been committed or
+pushed; PR #2 contains only the earlier documentation commit.
+
+## 10. Go/Fyne real-validation phase — blocked at toolchain
+
+**Date:** 2026-12-25
+**Status:** source audit completed; real Go/Fyne validation is **NOT RUN**.
+
+The current source audit inspected every new update Go file, the update tests,
+and the Fyne call sites. The Updates tab is mounted in `ui/app.go`; its controls
+call CheckForUpdates, Download, Install, Rollback, and Cancel. The panel uses
+`DoFromGoroutine` for manager callbacks. Official Fyne documentation confirms
+the used ProgressBar, Driver, AppTabs, Button, and Device APIs, but this is not
+a substitute for compiling against the declared Fyne v2.8.5 module.
+
+Actual offline results:
+
+- `git diff --check` — **PASS**.
+- All three update JSON schemas parsed successfully — **PASS**.
+- Custom structural check over 16 Go files — **PASS** (not compilation).
+- New-file whitespace check — **PASS**.
+- `python3 scripts/audit_check.py` — **AUDIT PASSED (0 warning(s))** (legacy
+  static audit only).
+
+Exact toolchain result:
+
+```text
+$ go version
+/bin/bash: line 1: go: command not found
+```
+
+`go`, `gofmt`, versioned Go executables, `/usr/local/go/bin/go`, and
+`/usr/bin/go` are missing. `go.sum` is absent. No compatible Go installation
+was found in the inspected standard locations.
+
+Accordingly, **gofmt verification, `go mod tidy`, `go vet ./...`,
+`go test ./...`, `go test -race ./...`, and `go build ./...` have not run**.
+No test is reported as passed. Secure-HTTPS, cancellation, persistent-history
+round-trip, concurrent/race, and Fyne integration validation remain outstanding
+in addition to the unexecuted existing tests. The application was not launched.
+
+The smallest requested next step is approval for a **Go 1.22.x SDK** only.
+Downloading Fyne and transitive modules requires separate explicit approval
+before module resolution, tests, or builds. No dependency was downloaded,
+legacy architecture was deleted, fake installer was created, or Git operation
+was performed in this phase. See `docs/development/AUDIT-REPORT.md` for the
+source-audit details.
+
+### SDK approval and download attempt
+
+The user approved **Go 1.22.x SDK only**, with application module downloads
+still blocked. An official `actions/go-versions` GitHub release was located for
+Go 1.22.12 Linux x64 (`1.22.12-13149489080`), but `gh release download` failed
+with `EOF` after GitHub redirected the asset to
+`release-assets.githubusercontent.com`, which is outside the sandbox's permitted
+hosts. The GitHub API asset request had the same redirect failure. The
+toolcache repository tree contains no SDK archive, and no cached Go package or
+alternative Go compiler was found.
+
+No SDK was installed, no archive was verified or extracted, and no Fyne or
+transitive application module was downloaded. The exact remaining blocker is a
+usable Go 1.22.x toolchain supplied through an approved route. A user-provided
+SDK or a separately authorized CI validation route is required; this attempt
+did not change Git state or launch the application.

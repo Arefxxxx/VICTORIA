@@ -17,6 +17,7 @@ The current checkout contains a **source-only, uncompiled and untested** Go/Fyne
 ## Actual foundation layout
 
 ```text
+version.go                       canonical VERSION embedded into the Go build
 cmd/victoria/main.go             process entry point; currently unsupported provider
 internal/capability/result.go    capability states and typed results
 internal/models/models.go        platform-neutral data contracts and formatting
@@ -24,10 +25,13 @@ internal/config/settings.go      local settings validation/defaults
 internal/platform/provider.go    provider interface and unsupported fallback
 internal/monitoring/             aggregation, foreground controller, and tests
 internal/speedtest/              manual TCP/HTTP diagnostics and tests
+internal/update/                 signed update repository, manager, history, and tests
 ui/app.go                        Fyne screens/navigation/lifecycle wiring
+ui/updates.go                    Fyne update status, progress, notes, and history
 ui/components/ring.go            Fyne gauge/donut components
 ui/theme/theme.go                five Fyne palettes and preferences
 FyneApp.toml                     declarative application/package metadata
+update-repository/               canonical signed update schemas and registry layout
 go.mod                           Go 1.22.0 / Fyne v2.8.5 declaration
 go.sum                           required after approved module resolution
 ```
@@ -37,9 +41,14 @@ go.sum                           required after approved module resolution
 - `internal/models` and `internal/capability` have no UI or OS dependency.
 - `internal/monitoring` depends only on provider interfaces and a clock.
 - `internal/speedtest` has no automatic trigger and accepts an explicit context for cancellation.
+- `internal/update` coordinates signed metadata, verified staging, history, and
+  platform appliers; it never executes packages itself and defaults to no
+  repository, trust roots, or installer.
 - `internal/platform` exposes one capability contract with OS-specific Go implementations behind build tags/providers.
 - `ui` consumes controller snapshots and schedules updates on the Fyne driver; it never invents measurements.
 - Configuration is local, versioned, and contains no credentials or telemetry.
+- Update metadata is signed; packages require SHA-256 and Ed25519 verification
+  before a validated platform applier can install them. Updates are manual.
 - Go automation owns equivalent build/audit validation after legacy scripts are retired.
 
 ## Platform-native boundary
