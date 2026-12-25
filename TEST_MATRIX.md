@@ -18,7 +18,7 @@
 
 | Test area | Required coverage | Status |
 |---|---|---|
-| Models/core | capability states, counter deltas, resets, formatting | NOT RUN |
+| Models/core | capability states, counter deltas, resets, clock edge cases, rolling windows, formatting, Rust parity | NOT RUN |
 | Configuration | defaults, persistence, invalid config, no secrets | NOT RUN |
 | Monitoring | first sample, rates, totals, empty/error states | NOT RUN |
 | Lifecycle | start/resume/stop/close/background, no surviving timer | NOT RUN |

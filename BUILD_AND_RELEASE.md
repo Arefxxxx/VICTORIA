@@ -7,7 +7,7 @@
 - Four GitHub Actions workflows build Flutter applications with platform-native toolchains.
 - Windows uses .NET/C++/WiX/Inno; macOS/iOS use Flutter/Xcode/Swift; Android uses Flutter/Gradle/Kotlin.
 - These workflows must be replaced only after the Go + Fyne application is implemented and validated.
-- Existing release directories contain placeholders, not verified binaries.
+- Existing release directories contain only README/.gitkeep files; no installation artifacts exist.
 
 ## Target release gates
 
