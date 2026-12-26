@@ -13,8 +13,10 @@ RELEASE_DIR="$ROOT/releases/android"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 APKSIGNER="${APKSIGNER:-$(command -v apksigner || true)}"
 
-echo "== Flutter pub get / analyze / test"
-(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings && flutter test)
+echo "== Flutter pub get / analyze"
+(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings)
+echo "== Shared Flutter tests"
+(cd "$ROOT/shared/flutter_ui" && flutter pub get && flutter test)
 
 echo "== Build APK + AAB (explicit entrypoint)"
 (cd "$APP_DIR" && flutter build apk --release -t lib/main_android.dart)

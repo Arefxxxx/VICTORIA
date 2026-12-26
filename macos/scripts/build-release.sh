@@ -21,8 +21,10 @@ DMG="$RELEASE_DIR/VICTORIA-macOS-v$VERSION.dmg"
 PKG="$RELEASE_DIR/VICTORIA-macOS-v$VERSION.pkg"
 SIGNED="no"
 
-echo "== Flutter pub get / analyze / test"
-(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings && flutter test)
+echo "== Flutter pub get / analyze"
+(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings)
+echo "== Shared Flutter tests"
+(cd "$ROOT/shared/flutter_ui" && flutter pub get && flutter test)
 
 echo "== Swift native core tests"
 (cd "$ROOT/macos/src/native_swift" && swift test)

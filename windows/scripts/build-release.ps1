@@ -36,7 +36,12 @@ function Invoke-Step([string]$Name, [scriptblock]$Body) {
 
 Invoke-Step "Flutter pub get" { Push-Location $AppDir; flutter pub get; Pop-Location }
 Invoke-Step "Flutter analyze" { Push-Location $AppDir; flutter analyze --no-fatal-warnings; Pop-Location }
-Invoke-Step "Flutter widget tests" { Push-Location $AppDir; flutter test; Pop-Location }
+Invoke-Step "Shared Flutter widget tests" {
+    Push-Location "$Root\shared\flutter_ui"
+    flutter pub get
+    if ($LASTEXITCODE -eq 0) { flutter test }
+    Pop-Location
+}
 
 Invoke-Step "Build Windows app (explicit entrypoint)" {
     Push-Location $AppDir

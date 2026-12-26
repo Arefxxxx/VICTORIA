@@ -19,8 +19,10 @@ VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 KEYCHAIN="$HOME/victoria-ci.keychain-db"
 KEYCHAIN_PW="victoria-ci-$$"
 
-echo "== Flutter pub get / analyze / test"
-(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings && flutter test)
+echo "== Flutter pub get / analyze"
+(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings)
+echo "== Shared Flutter tests"
+(cd "$ROOT/shared/flutter_ui" && flutter pub get && flutter test)
 
 echo "== Swift native core tests"
 (cd "$IOS_DIR/App/NativeModule" && swift test)
