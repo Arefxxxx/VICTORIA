@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate repository structure
-        run: ./android/scripts/validate-structure.sh
+        run: bash ./android/scripts/validate-structure.sh
 
       - name: Repository audit (fail fast)
         run: python3 scripts/audit_check.py
@@ -90,7 +90,7 @@ jobs:
 
       - name: Build release APK & AAB
         # apksigner is auto-discovered by the build script (latest build-tools).
-        run: ./android/scripts/build-release.sh
+        run: bash ./android/scripts/build-release.sh
 
       - name: Clean up signing material
         if: always()

@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate repository structure
-        run: ./ios/Scripts/validate-structure.sh
+        run: bash ./ios/Scripts/validate-structure.sh
 
       - name: Repository audit (fail fast)
         run: python3 scripts/audit_check.py
@@ -68,7 +68,7 @@ jobs:
             signed=true
           fi
           echo "signed=$signed" >> "$GITHUB_OUTPUT"
-          ./ios/Scripts/build-release.sh
+          bash ./ios/Scripts/build-release.sh
 
       - name: Verify validation build or signed IPA
         id: verify
