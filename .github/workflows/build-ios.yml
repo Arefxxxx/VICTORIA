@@ -51,7 +51,8 @@ jobs:
           flutter-version: "3.24.5"
           cache: true
 
-      - name: Archive & export signed .ipa
+      - name: Build iOS validation or signed archive
+        id: package
         env:
           TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           IOS_DISTRIBUTION_CERT_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERT_P12_BASE64 }}
@@ -62,18 +63,36 @@ jobs:
             echo "::error::Tag build requires IOS_TEAM_ID + distribution cert + provisioning profile secrets."
             exit 1
           fi
+          signed=false
+          if [ -n "$TEAM_ID" ] && [ -n "$IOS_DISTRIBUTION_CERT_P12_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; then
+            signed=true
+          fi
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
           ./ios/Scripts/build-release.sh
 
-      - name: Verify artifacts
+      - name: Verify validation build or signed IPA
         id: verify
+        env:
+          SIGNED_PACKAGE: ${{ steps.package.outputs.signed }}
         run: |
-          version="$(cat VERSION)"
-          test -s "releases/ios/VICTORIA-iOS-v${version}.ipa" || { echo "Missing signed .ipa"; exit 1; }
-          (cd releases/ios && shasum -a 256 VICTORIA-iOS-v${version}.ipa) | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "artifact_found=true" >> "$GITHUB_OUTPUT"
+          if [ "$SIGNED_PACKAGE" = "true" ] || [ "${{ github.ref_type }}" = "tag" ]; then
+            version="$(cat VERSION)"
+            test -s "releases/ios/VICTORIA-iOS-v${version}.ipa" || { echo "Missing signed .ipa"; exit 1; }
+            (cd releases/ios && shasum -a 256 VICTORIA-iOS-v${version}.ipa) | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "artifact_found=true" >> "$GITHUB_OUTPUT"
+          else
+            validation_app="$(find ios/build -type d -name Runner.app -print -quit 2>/dev/null || true)"
+            if [ -z "$validation_app" ]; then
+              echo "Validation build did not produce Runner.app" >&2
+              exit 1
+            fi
+            echo "artifact_found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::iOS validation build passed; no IPA was generated because signing was not configured."
+          fi
           ls -lh releases/ios/
 
-      - name: Upload iOS artifacts
+      - name: Upload signed iOS artifacts
+        if: steps.verify.outputs.artifact_found == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: VICTORIA-iOS-${{ github.ref_name }}

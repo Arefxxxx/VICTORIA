@@ -30,6 +30,14 @@ create_export_options() {
   sed "s/TEAMID0000/${TEAM_ID:-TEAMID0000}/g" "$IOS_DIR/App/ExportOptions.plist" > "$out"
 }
 
+# Partial signing configuration is an error, not a reason to silently fall
+# back to an unsigned validation build.
+if { [ -n "${TEAM_ID:-}" ] || [ -n "${IOS_DISTRIBUTION_CERT_P12_BASE64:-}" ] || [ -n "${IOS_PROVISIONING_PROFILE_BASE64:-}" ]; } && \
+   { [ -z "${TEAM_ID:-}" ] || [ -z "${IOS_DISTRIBUTION_CERT_P12_BASE64:-}" ] || [ -z "${IOS_PROVISIONING_PROFILE_BASE64:-}" ]; }; then
+  echo "ERROR: incomplete iOS signing configuration; refusing an unsigned fallback" >&2
+  exit 1
+fi
+
 if [ -n "${TEAM_ID:-}" ] && [ -n "${IOS_DISTRIBUTION_CERT_P12_BASE64:-}" ] && [ -n "${IOS_PROVISIONING_PROFILE_BASE64:-}" ]; then
   echo "== Preparing signing assets (temp keychain, cleaned up afterwards)"
   cleanup() {
@@ -74,5 +82,10 @@ if [ -n "${TEAM_ID:-}" ] && [ -n "${IOS_DISTRIBUTION_CERT_P12_BASE64:-}" ] && [ 
 else
   echo "== Missing signing env (TEAM_ID / IOS_DISTRIBUTION_CERT_P12_BASE64 / IOS_PROVISIONING_PROFILE_BASE64): validation build only"
   (cd "$APP_DIR" && flutter build ios --release -t lib/main_ios.dart --no-codesign)
-  echo "VALIDATION=passed IPA=signed:no (not distributable)"
+  VALIDATION_APP="$(find "$APP_DIR/build" -type d -name 'Runner.app' -print -quit 2>/dev/null || true)"
+  if [ -z "$VALIDATION_APP" ]; then
+    echo "ERROR: validation build did not produce a Runner.app bundle" >&2
+    exit 1
+  fi
+  echo "VALIDATION=passed APP=$VALIDATION_APP IPA=signed:no (not distributable)"
 fi
