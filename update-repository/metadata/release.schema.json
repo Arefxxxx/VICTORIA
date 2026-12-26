@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "victoria-update-release-payload",
+  "title": "VICTORIA signed update payload",
+  "type": "object",
+  "required": ["schemaVersion", "releases"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "releases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/release" }
+    }
+  },
+  "$defs": {
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["windows", "macos", "android", "ios"]
+    },
+    "compatibility": {
+      "type": "object",
+      "required": ["minimumSupportedVersion"],
+      "additionalProperties": false,
+      "properties": {
+        "minimumSupportedVersion": { "$ref": "#/$defs/version" },
+        "maximumSupportedVersion": { "$ref": "#/$defs/version" },
+        "notes": { "type": "string" }
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "required": ["previousVersion"],
+      "additionalProperties": false,
+      "properties": {
+        "previousVersion": { "$ref": "#/$defs/version" },
+        "packagePath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": ["platform", "architecture", "kind", "fileName", "size", "sha256", "signature"],
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["url"] }, { "required": ["path"] }],
+      "properties": {
+        "platform": { "$ref": "#/$defs/platform" },
+        "architecture": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "fileName": { "type": "string", "pattern": "^[^/\\\\]+$" },
+        "url": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "size": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "signature": { "$ref": "signature.schema.json" }
+      }
+    },
+    "release": {
+      "type": "object",
+      "required": ["version", "releaseDate", "kind", "supportedPlatforms", "changelog", "compatibility", "packages"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "releaseDate": { "type": "string", "format": "date-time" },
+        "kind": { "type": "string", "enum": ["release", "patch", "bugfix", "security"] },
+        "baseVersion": { "$ref": "#/$defs/version" },
+        "supportedPlatforms": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/platform" }
+        },
+        "changelog": { "type": "string", "minLength": 1 },
+        "compatibility": { "$ref": "#/$defs/compatibility" },
+        "packages": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/package" }
+        },
+        "rollback": { "$ref": "#/$defs/rollback" }
+      }
+    }
+  }
+}

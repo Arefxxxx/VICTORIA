@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate repository structure
-        run: ./macos/scripts/validate-structure.sh
+        run: bash ./macos/scripts/validate-structure.sh
 
       - name: Repository audit (fail fast)
         run: python3 scripts/audit_check.py
@@ -82,7 +82,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: ./macos/scripts/build-release.sh
+        run: bash ./macos/scripts/build-release.sh
 
       - name: Verify artifacts
         id: verify

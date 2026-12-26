@@ -573,3 +573,81 @@ with real toolchains downloaded in-sandbox:
 Audit after this pass: **174 checks PASSED**. Installer binaries remain
 gated on native hosts; everything compilable in this environment now
 demonstrably compiles.
+
+---
+
+## Go/Fyne Update Validation Phase (2026-12-25)
+
+**Status: BLOCKED at the missing Go toolchain. This was a read-only source
+audit plus offline checks; no Go source was changed in this phase and no
+application was launched.**
+
+### Source audit performed
+
+- Inspected all 13 `internal/update/` Go files, `version.go`, `ui/updates.go`,
+  and the update integration in `ui/app.go`, including all update tests.
+- Reviewed repository/applier interfaces, manifest and package validation,
+  SHA-256/Ed25519 paths, staging re-verification, history persistence,
+  rollback authorization, cancellation, and manager call sites.
+- Reviewed locking source: `mu` precedes `historyMu` when both are held, and
+  manager callbacks are invoked after locks are released. This is a source
+  review, not a race-detector result.
+- Confirmed the Updates tab is registered in `ui/app.go`; Check, Download,
+  Install, Rollback, and Cancel controls call the corresponding manager
+  methods. A nil applier leaves Install/Rollback disabled in the panel.
+- Official Fyne API references checked: `ProgressBar.SetValue(float64)`,
+  `Driver.DoFromGoroutine(func(), bool)` (since 2.6), `AppTabs`, `Button`, and
+  `Device.IsMobile()`. These references support API compatibility but do not
+  replace compilation against Fyne v2.8.5:
+  https://docs.fyne.io/api/v2/widget/progressbar/,
+  https://docs.fyne.io/api/v2/fyne/driver/,
+  https://docs.fyne.io/api/v2/container/apptabs/,
+  https://docs.fyne.io/api/v2/widget/button/.
+
+### Offline commands actually run
+
+- `git diff --check` — **PASS**.
+- JSON parse of `update-repository/manifest/index.schema.json`,
+  `update-repository/metadata/release.schema.json`, and
+  `update-repository/metadata/signature.schema.json` — **PASS**.
+- Custom delimiter/package structural check over 16 Go files — **PASS**; this
+  is not a Go parser, compiler, or test.
+- Whitespace check over new update files — **PASS**.
+- `python3 scripts/audit_check.py` — **AUDIT PASSED (0 warning(s))**; legacy
+  static audit only.
+
+### Toolchain result and unrun gates
+
+`go version` returned:
+
+```text
+/bin/bash: line 1: go: command not found
+```
+
+`go`, `go1.22`, `go1.22.0`, `go1.23`, `go1.24`, `/usr/local/go/bin/go`, and
+`/usr/bin/go` were all missing; no local Go installation was found. `gofmt`
+is also missing, and `go.sum` is absent. Therefore **none** of the following
+has run: gofmt verification, `go mod tidy`, `go vet ./...`, `go test ./...`,
+`go test -race ./...`, or `go build ./...`.
+
+The existing tests cover source-level version, signature/tamper, compatibility,
+staging, path, rollback, and history-startup cases, but they have not executed.
+Dedicated secure-HTTPS network tests, cancellation tests, persistent-history
+round-trip tests, concurrent-operation/race tests, and Fyne integration tests
+are still required for the requested Phase 4/5 validation.
+
+**Approval needed:** the smallest next installation is a Go 1.22.x SDK. The
+declared Fyne modules and transitive dependencies require separate download
+approval before `go mod tidy`, tests, or builds can run.
+
+### SDK-only approval attempt (2026-12-25)
+
+The user approved a Go 1.22.x SDK only. The official
+`actions/go-versions` release `1.22.12-13149489080` was found for Linux x64,
+but `gh release download` returned `EOF` when GitHub redirected the archive to
+`release-assets.githubusercontent.com`, outside the permitted sandbox hosts.
+The API asset request had the same redirect failure. No SDK archive exists in
+the permitted toolcache repository tree, and no cached Go package or alternative
+Go compiler was found. No SDK was installed, no archive was verified/extracted,
+and no Fyne or transitive application module was downloaded. A user-provided
+SDK or separately authorized CI route is still required.

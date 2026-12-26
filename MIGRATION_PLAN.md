@@ -1,77 +1,69 @@
 # VICTORIA — Go + Fyne Migration Plan
 
-**Status:** Phase 1 repository audit documented. No Go/Fyne implementation has been built or validated yet.
+**Status:** Phase 0 audit/inventory complete; Phase 1 foundation validation blocked pending the manually selected GitHub workflow result.
 **Target:** one Go application using Fyne for Windows, macOS, Android, and iOS, with honest platform limitations.
+**Current branch/base:** `arena/de50a0dd-victoria` at `4e3dde40529013d521d41d62e0efccf1e06a025d`.
 
-## 1. Repository audit
+## 1. Current repository audit
 
-### Canonical repository and history
+- Full-tree inventory: 274 files in 134 directories at audit time (273 tracked plus existing untracked `BUILD-REPORT.md`), 801,839 bytes.
+- Legacy implementations remain active: Flutter/Dart shells and shared UI, Swift, Kotlin, C#, C/C++, Rust, Python, shell, PowerShell, and Ruby DSL build files.
+- A Go 1.22.0/Fyne v2.8.5 foundation now exists under `cmd/`, `internal/`, and `ui/`, plus `go.mod` and `FyneApp.toml`.
+- The Go entry point selects `platform.NewUnsupportedProvider`. There is no `go.sum`; no Go test/build has executed and no Fyne dependency has been downloaded.
+- No HTML/CSS/JavaScript/TypeScript frontend, WebView, database implementation, authentication implementation, or release artifact was identified.
+- Exact duplicate Dart entry points and duplicate Apple plugin files are recorded in `MIGRATION_INVENTORY.md`.
 
-- Remote verified: `https://github.com/Arefxxxx/VICTORIA.git`.
-- GitHub default branch: `main`.
-- `origin/main` was fetched and matches local base `3a9151921daad7c9a81986952a999f219890ae46`.
-- Local checkout is shallow/grafted. Remote history visible through GitHub contains the initial source snapshot and the subsequent documentation commit.
-- The session checkout is `/home/user/VICTORIA`, on `arena/e809f8e0-victoria`; no repository was copied, moved, renamed, or switched.
-- The working tree already contains uncommitted repairs and untracked files. They are preserved and must be reconciled before any old architecture is removed.
+The complete source/feature/API mapping is in `FEATURE_MAPPING.md`. Dependencies are in `DEPENDENCY_INVENTORY.md`; actual build status is in `BUILD-REPORT.md` and `TEST_MATRIX.md`.
 
-### Inventory
-
-The checkout contains 256 files (including untracked files), approximately 833 KB. There are no `.go`, `go.mod`, or `go.sum` files. No Go or Fyne toolchain/dependency is installed in the available environment.
-
-Active implementation technologies currently present:
-
-| Area | Current implementation |
-|---|---|
-| Shared UI and business logic | Flutter/Dart under `shared/flutter_ui/` |
-| Platform entry points | Dart under `windows/`, `macos/`, `android/`, and `ios/` |
-| Windows native | C#/.NET 8, C++ Flutter runner/COM bridge, WiX/Inno/PowerShell |
-| macOS native | Swift/Flutter runner, Network framework, SwiftPM |
-| Android native | Kotlin/Flutter/Gradle, Android APIs |
-| iOS native | Swift/Flutter/Xcode |
-| Optional core | Rust C-ABI crate, currently documented as unlinked |
-| Automation | Python audit/helper, Bash/PowerShell scripts, GitHub Actions |
-
-### Existing product features and migration matrix
+## 2. Existing product feature matrix
 
 | Feature | Current implementation | Go + Fyne migration disposition | Validation required |
 |---|---|---|---|
-| Dashboard and navigation | Flutter screens, responsive rail/bottom navigation | Port to Fyne screens/navigation; preserve responsive layout | UI initialization and responsive tests |
-| Live download/upload | Dart controller samples native counters every 2 seconds | Port sampling and aggregator to Go; no timer after stop | Counter, timing, reset, and lifecycle tests |
-| Session totals and charts | Dart session counters, circular gauges, donut | Port models/aggregation; reproduce gauges/donut with Fyne canvas/widgets | Empty, loading, error, and data tests |
-| Connection information | Native platform summaries through `victoria/network` | Define Go capability models and platform providers | Real OS data and unavailable-state tests |
-| Windows counters | C# `GetIfTable2`/`MIB_IF_ROW2` over COM | Replace with smallest Go-compatible Windows API layer; do not retain C# | Windows x64 build, ABI/counter tests |
+| Dashboard and navigation | Flutter screens, responsive rail/bottom navigation | Port to Fyne; preserve six desktop pages, five mobile pages, and 900-pixel breakpoint | UI initialization, responsive, and navigation tests |
+| Live download/upload | Dart controller samples native counters every two seconds | Port sampling and aggregation to Go; no timer after stop | Counter, timing, reset, concurrency, and lifecycle tests |
+| Session totals and charts | Dart session counters, circular gauges, donut | Port models/aggregation; reproduce gauges/donut with Fyne canvas/widgets | Empty, reset, lower-bound, and rendering tests |
+| Connection information | Native platform summaries through `victoria/network` | Define Go provider implementations and preserve nullable values | Real OS data and unavailable-state tests |
+| Windows counters | C# `GetIfTable2`/`MIB_IF_ROW2` over COM and C++ bridge | Replace with direct Go-compatible Windows API integration; do not retain C# COM | Windows x64 build, structure/layout, ABI, and counter tests |
 | macOS connection/counters | Swift `NWPathMonitor` and `getifaddrs`; byte counters restricted | Investigate Go-compatible path/counter APIs; retain explicit restricted state if unavailable | macOS build and real-device tests |
-| Android device totals | Kotlin `TrafficStats` | Implement Go-compatible Android counter source or honest unsupported state | Android build and device tests |
-| Android per-app usage | Kotlin `NetworkStatsManager` + Usage Access | Requires a Go-compatible Android integration; never infer per-app bytes | Granted/denied permission and lifecycle tests |
-| iOS connection/counters | Swift `NWPathMonitor`; counters/per-app unsupported | Use Go/Fyne mobile lifecycle and smallest necessary integration; document unsupported metrics | macOS/Xcode/device build and tests |
-| Manual speed test | Dart sockets and HTTP client with timeout/cancellation | Port to Go `net`/`net/http`; manual trigger only | Timeout, cancellation, offline, and manual-only tests |
-| Themes | Five in-memory Flutter palettes | Port palette to Fyne theme and persistent configuration | Theme persistence and UI tests |
-| Settings | Theme selection and privacy/about text | Add preferences, monitoring controls, permission status, and complete About information | Settings and permission-state tests |
+| Android device totals | Kotlin `TrafficStats` | Implement a strictly Go-owned native-runtime/provider path or an honest unsupported state | Android build and device tests; no retained Kotlin application source |
+| Android per-app usage | Kotlin `NetworkStatsManager`/UsageStats and `TrafficStats`, Usage Access | Requires a separately validated Go/JNI/native-runtime integration; never infer per-app bytes | Granted/denied permission and lifecycle tests |
+| iOS connection/counters | Swift `NWPathMonitor`; counters/per-app unsupported | Use Fyne lifecycle and the smallest strictly Go-compatible integration; document unsupported metrics | macOS/Xcode/device build and tests |
+| Manual speed test | Dart sockets and HTTP client with timeout/cancellation | Port to Go `net`/`net/http`; manual trigger only | Timeout, cancellation, offline, methodology, and manual-only tests |
+| Themes | Five in-memory Flutter palettes; shells initially select blue | Port exact palette to Fyne; review existing Go preference persistence as a settings behavior change | Theme persistence/compatibility and UI tests |
+| Settings/privacy/about | Theme selection, privacy and legacy technology text | Preserve settings and privacy; update technology text only when Go/Fyne is actually canonical | Settings and content tests |
 | Privacy/lifecycle | Foreground controller and native start/stop hooks; no declared background services | Enforce Go lifecycle cancellation and no telemetry/autostart | Close/background/resume tests on each platform |
-| Tests | Dart, Kotlin, Swift, C# tests | Replace with Go unit/integration tests; preserve historical records only | Real test execution, not source presence |
+| Data/security | Local, nullable data contracts; no database or authentication implementation found | Preserve contracts where possible; do not add credentials, telemetry, or a new data store without evidence | Contract, permission, and credential-leak tests |
+| Tests | Dart, Kotlin, Swift, C#, Rust, and unexecuted Go tests | Port meaningful cases to Go; old tests are references, not Go evidence | Real test execution |
 | CI/release | Flutter/native workflows and installers | Replace only after Go application builds and tests pass | Four target builds, packaging, signing, install validation |
 
-### Product gaps to close during migration
+### Product gaps and parity risks
 
-The existing settings screen does not yet provide persistent preferences, monitoring controls, or a dedicated permission-status view. Speed-test cancellation exists in the controller/service but there is no explicit Cancel button in the current screen. These are migration requirements, not features to claim as already complete.
+The existing settings screen does not persist theme changes and has no dedicated permission-status or monitoring-control view. The legacy speed-test controller supports cancellation on stop but has no explicit Cancel button. The Go draft adds some of these capabilities but is unvalidated; they must not be reported as existing parity until tested.
 
-## 2. Platform compatibility findings
+`FEATURE_MAPPING.md` records concrete differences to resolve, including aggregation clock/reset behavior, nullable values, counter scope, diagnostics methodology, responsive UI, and settings compatibility. No feature may be removed or replaced with simulated data to make the migration appear complete.
 
-Upstream Fyne documentation identifies Go 1.22 or later, a C compiler/system development tools, and mobile packaging commands for Android and iOS. That does **not** make a desktop binary automatically usable on mobile. Android requires Android SDK/NDK tooling; iOS requires macOS/Xcode and signing/provisioning. Network counter and permission APIs remain platform-specific.
+## 3. Platform compatibility findings
 
-No target platform has been built or tested in this environment. Compatibility statements below are therefore investigation findings, not build claims.
+Upstream Fyne documentation identifies Go tools, a C compiler/system graphics development tools, Android SDK/NDK, and macOS/Xcode for iOS. Fyne mobile packaging supports Android, iOS device, and iOS simulator targets. These are requirements, not evidence that VICTORIA has been built.
 
-## 3. Migration phases and safety gates
+Fyne v2.8.5 exposes `driver.RunNative` and Android VM/environment/context pointers for native-runtime calls. Android APIs such as `TrafficStats`, `NetworkStatsManager`, and Usage Access therefore need a deliberate Go-owned JNI integration design. The existing Kotlin plugin cannot remain under the strict one-language requirement. A provider may report an honest unsupported/restricted state only after the integration approach has been investigated and documented; it must not fabricate data.
 
-1. **Phase 1 — Audit:** complete with this document and the companion status/architecture/test/release documents.
-2. **Phase 2 — Foundation:** source-only Go module, models, configuration, lifecycle, monitoring, speed-test, and Fyne UI structure has been added. It is **not compiled or tested**. Do not download dependencies without explicit approval.
-3. **Phase 3 — Features:** port each feature and its tests; document any OS limitation instead of simulating data.
-4. **Phase 4 — Platforms:** validate actual Go/Fyne builds and packaging on suitable Windows, macOS, Android, and iOS environments.
-5. **Phase 5 — Tests:** run core, UI, lifecycle, privacy, network, and platform tests.
-6. **Phase 6 — Release:** replace old workflows/installer configuration only after replacement validation; distinguish unsigned from signed artifacts.
+No target platform has been built or tested in this environment. See `PLATFORM_COMPATIBILITY.md` for the platform matrix and upstream references.
 
-**Removal gate:** no Flutter/Dart/C#/.NET/C++/Swift/Kotlin/Rust/Python application source or obsolete build configuration may be deleted until its replacement has been implemented and validated. Git history and useful documentation will be preserved.
+## 4. Migration phases and safety gates
 
-## 4. Immediate blocker
+1. **Phase 0 — Complete audit:** complete. Full-tree inventory, source/feature/API mapping, dependency inventory, and controlled report are delivered.
+2. **Phase 1 — Validate foundation:** blocked pending explicit Go/Fyne toolchain approval. Run formatting, module resolution, tests, and a real build; fix actual compiler/API issues.
+3. **Phase 2 — Feature parity:** implement and test every shared behavior in Go. Resolve documented parity differences and preserve honest capability states.
+4. **Phase 3 — Platform providers:** implement and validate Windows, macOS, Android, and iOS providers on suitable hosts. No support claim without a real build.
+5. **Phase 4 — Duplicate removal:** only after each Go replacement is implemented, tested, and verified. Retire old Flutter/native/Rust/automation sources in controlled, recoverable steps; do not leave two active architectures.
+6. **Phase 5 — Full validation:** rerun language/UI audits, `gofmt`, dependency validation, unit/integration/privacy tests, and supported-platform builds.
+7. **Phase 6 — Packaging/release:** build on suitable hosts, verify installers/architectures/signatures, and publish only with separate permission.
 
-Go, gofmt, Fyne modules, Android SDK/NDK, and Apple build tools are unavailable. The sandbox also cannot reach the official Go download host. The next executable step requires explicit approval for a specific reachable installation or remote-CI toolchain setup, with size, location, effects, and alternatives explained to the user. No download or installation has been performed.
+**Removal gate:** no Flutter/Dart/C#/.NET/C++/Swift/Kotlin/Rust/Python application source or obsolete build configuration may be deleted until its replacement has been implemented and validated. Existing personal files, credentials, `.env` files, and unrelated resources remain untouched.
+
+## 5. Immediate blocker and decision
+
+Go, gofmt, Fyne modules, Android SDK/NDK, and Apple build tools are unavailable. The remote GitHub workflow dispatch previously returned HTTP 403 because the integration lacks Actions write authorization. Do not retry it unchanged or bypass permissions.
+
+The user selected manual execution of the existing GitHub `go-validation.yml` workflow on `main`; no run has started and no result exists. The agent will not retry the denied dispatch or change permissions. The current branch has no remote branch, so a `main` run validates only the shared base commit. A later branch push and all platform SDK installations require separate approvals. No download or installation has been performed.

@@ -11,10 +11,12 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
 
+	victoria "github.com/Arefxxxx/VICTORIA"
 	"github.com/Arefxxxx/VICTORIA/internal/capability"
 	"github.com/Arefxxxx/VICTORIA/internal/models"
 	"github.com/Arefxxxx/VICTORIA/internal/monitoring"
 	"github.com/Arefxxxx/VICTORIA/internal/platform"
+	"github.com/Arefxxxx/VICTORIA/internal/update"
 	"github.com/Arefxxxx/VICTORIA/ui/components"
 	vtheme "github.com/Arefxxxx/VICTORIA/ui/theme"
 )
@@ -23,8 +25,9 @@ import (
 // before any widget is changed.
 type UI struct {
 	app        fyne.App
-	controller *monitoring.Controller
-	window     fyne.Window
+	controller  *monitoring.Controller
+	window      fyne.Window
+	updatePanel *UpdatePanel
 
 	homeConnection *widget.Label
 	homeCounters   *widget.Label
@@ -71,6 +74,11 @@ func New(application fyne.App, provider platform.Provider) (*UI, error) {
 	palette := vtheme.LoadTheme(application)
 	application.Settings().SetTheme(vtheme.NewPaletteTheme(palette))
 	u.initializeWidgets(palette)
+	updateManager, err := update.NewManager(update.DefaultConfig(victoria.Version()))
+	if err != nil {
+		return nil, fmt.Errorf("initialize update manager: %w", err)
+	}
+	u.updatePanel = NewUpdatePanel(application, updateManager)
 	u.window = application.NewWindow("VICTORIA")
 	u.window.SetContent(u.makeTabs())
 	if application.Driver() != nil && application.Driver().Device() != nil && !application.Driver().Device().IsMobile() {
@@ -93,6 +101,9 @@ func (u *UI) Run() {
 	u.controller.Start()
 	u.app.Run()
 	u.controller.Dispose()
+	if u.updatePanel != nil {
+		u.updatePanel.Close()
+	}
 }
 
 // Controller exposes the controller to integration tests without exposing UI
@@ -158,6 +169,7 @@ func (u *UI) makeTabs() *container.AppTabs {
 		container.NewTabItem("Usage", u.usagePage()),
 		container.NewTabItem("Network", u.networkPage()),
 		container.NewTabItem("Speed Test", u.speedPage()),
+		container.NewTabItem("Updates", u.updatePanel.Content()),
 		container.NewTabItem("Settings", u.settingsPage()),
 	)
 	tabs.SetTabLocation(location)

@@ -31,12 +31,20 @@ $ExeName = "victoria_windows.exe"
 function Invoke-Step([string]$Name, [scriptblock]$Body) {
     Write-Host "== $Name"
     & $Body
-    if ($LASTEXITCODE -ne 0) { throw "Step failed: $Name (exit $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) {
+        [Console]::Error.WriteLine("::error::{0} failed (exit {1})" -f $Name, $LASTEXITCODE)
+        throw "Step failed: $Name (exit $LASTEXITCODE)"
+    }
 }
 
 Invoke-Step "Flutter pub get" { Push-Location $AppDir; flutter pub get; Pop-Location }
 Invoke-Step "Flutter analyze" { Push-Location $AppDir; flutter analyze --no-fatal-warnings; Pop-Location }
-Invoke-Step "Flutter widget tests" { Push-Location $AppDir; flutter test; Pop-Location }
+Invoke-Step "Shared Flutter widget tests" {
+    Push-Location "$Root\shared\flutter_ui"
+    flutter pub get
+    if ($LASTEXITCODE -eq 0) { flutter test }
+    Pop-Location
+}
 
 Invoke-Step "Build Windows app (explicit entrypoint)" {
     Push-Location $AppDir

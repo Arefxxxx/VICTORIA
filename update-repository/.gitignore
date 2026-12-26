@@ -1,0 +1,17 @@
+# Verified downloads are temporary and must never be committed.
+.staging/
+
+# Package bytes belong in approved artifact storage, not source control.
+# Keep the directory documentation and central signed metadata trackable.
+releases/**/*
+!releases/*/
+!releases/**/README.md
+patches/**/*
+!patches/*/
+!patches/**/README.md
+platforms/*/releases/**/*
+!platforms/*/releases/
+!platforms/*/releases/**/README.md
+platforms/*/patches/**/*
+!platforms/*/patches/
+!platforms/*/patches/**/README.md
