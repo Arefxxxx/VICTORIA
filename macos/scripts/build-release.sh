@@ -9,6 +9,8 @@
 # Without them the script still builds an ad-hoc-signed app for local
 # verification and clearly reports SIGNED=no.
 set -euo pipefail
+# Report only the failing source line; never print arguments or secrets.
+trap 'echo "::error::Release build failed at script line $LINENO"' ERR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -22,9 +24,11 @@ PKG="$RELEASE_DIR/VICTORIA-macOS-v$VERSION.pkg"
 SIGNED="no"
 
 echo "== Flutter pub get / analyze"
-(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings)
+(cd "$APP_DIR" && flutter pub get)
+(cd "$APP_DIR" && flutter analyze --no-fatal-warnings)
 echo "== Shared Flutter tests"
-(cd "$ROOT/shared/flutter_ui" && flutter pub get && flutter test)
+(cd "$ROOT/shared/flutter_ui" && flutter pub get)
+(cd "$ROOT/shared/flutter_ui" && flutter test)
 
 echo "== Swift native core tests"
 (cd "$ROOT/macos/src/native_swift" && swift test)

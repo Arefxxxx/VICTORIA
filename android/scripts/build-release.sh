@@ -5,6 +5,8 @@
 # key.properties). Unsigned builds are labelled as such and never claimed
 # distributable.
 set -euo pipefail
+# Report only the failing source line; never print arguments or secrets.
+trap 'echo "::error::Release build failed at script line $LINENO"' ERR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -14,9 +16,11 @@ VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 APKSIGNER="${APKSIGNER:-$(command -v apksigner || true)}"
 
 echo "== Flutter pub get / analyze"
-(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings)
+(cd "$APP_DIR" && flutter pub get)
+(cd "$APP_DIR" && flutter analyze --no-fatal-warnings)
 echo "== Shared Flutter tests"
-(cd "$ROOT/shared/flutter_ui" && flutter pub get && flutter test)
+(cd "$ROOT/shared/flutter_ui" && flutter pub get)
+(cd "$ROOT/shared/flutter_ui" && flutter test)
 
 echo "== Build APK + AAB (explicit entrypoint)"
 (cd "$APP_DIR" && flutter build apk --release -t lib/main_android.dart)

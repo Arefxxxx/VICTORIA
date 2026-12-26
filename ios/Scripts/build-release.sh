@@ -9,6 +9,8 @@
 # Without them the script runs a VALIDATION build only and reports
 # IPA=signed:no — an unsigned IPA is never presented as distributable.
 set -euo pipefail
+# Report only the failing source line; never print arguments or secrets.
+trap 'echo "::error::Release build failed at script line $LINENO"' ERR
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IOS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -20,9 +22,11 @@ KEYCHAIN="$HOME/victoria-ci.keychain-db"
 KEYCHAIN_PW="victoria-ci-$$"
 
 echo "== Flutter pub get / analyze"
-(cd "$APP_DIR" && flutter pub get && flutter analyze --no-fatal-warnings)
+(cd "$APP_DIR" && flutter pub get)
+(cd "$APP_DIR" && flutter analyze --no-fatal-warnings)
 echo "== Shared Flutter tests"
-(cd "$ROOT/shared/flutter_ui" && flutter pub get && flutter test)
+(cd "$ROOT/shared/flutter_ui" && flutter pub get)
+(cd "$ROOT/shared/flutter_ui" && flutter test)
 
 echo "== Swift native core tests"
 (cd "$IOS_DIR/App/NativeModule" && swift test)
